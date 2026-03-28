@@ -1,0 +1,10 @@
+const express = require('express');
+const { pool } = require('../index');
+const router = express.Router();
+const auth = (req,res,next)=>{ if(!req.session.userId) return res.status(401).json({message:'Unauthorized'}); next(); };
+const isAdmin = (req,res,next)=>{ if(req.session.role!=='admin') return res.status(403).json({message:'Forbidden'}); next(); };
+router.get('/', auth, async(req,res)=>{ try{ let r; if(req.session.role==='admin'){ r=await pool.query('SELECT d.*,u.name,u.mobile FROM deposits d JOIN users u ON d.user_id=u.id ORDER BY d.created_at DESC'); }else{ r=await pool.query('SELECT * FROM deposits WHERE user_id=$1 ORDER BY created_at DESC',[req.session.userId]); } res.json(r.rows); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/', auth, async(req,res)=>{ try{ const{amount,utrNumber,screenshot}=req.body; await pool.query('INSERT INTO deposits(user_id,amount,utr_number,screenshot) VALUES($1,$2,$3,$4)',[req.session.userId,amount,utrNumber,screenshot]); res.json({message:'Deposit request submitted'}); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/approve/:id', isAdmin, async(req,res)=>{ try{ const d=await pool.query('SELECT * FROM deposits WHERE id=$1',[req.params.id]); if(!d.rows[0]) return res.status(404).json({message:'Not found'}); await pool.query("UPDATE deposits SET status='approved',updated_at=NOW() WHERE id=$1",[req.params.id]); await pool.query('UPDATE users SET balance=balance+$1 WHERE id=$2',[d.rows[0].amount,d.rows[0].user_id]); res.json({message:'Approved'}); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/reject/:id', isAdmin, async(req,res)=>{ try{ const{remarks}=req.body; await pool.query("UPDATE deposits SET status='rejected',remarks=$1,updated_at=NOW() WHERE id=$2",[remarks,req.params.id]); res.json({message:'Rejected'}); }catch(e){res.status(500).json({message:'Server error'});} });
+module.exports = router;

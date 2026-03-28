@@ -1,0 +1,10 @@
+const express = require('express');
+const { pool } = require('../index');
+const router = express.Router();
+const auth = (req,res,next)=>{ if(!req.session.userId) return res.status(401).json({message:'Unauthorized'}); next(); };
+const isAdmin = (req,res,next)=>{ if(req.session.role!=='admin') return res.status(403).json({message:'Forbidden'}); next(); };
+router.get('/', isAdmin, async(req,res)=>{ try{ const r=await pool.query('SELECT k.*,u.name,u.mobile FROM kyc_records k JOIN users u ON k.user_id=u.id ORDER BY k.created_at DESC'); res.json(r.rows); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/submit', auth, async(req,res)=>{ try{ const{aadhaarNumber,panNumber,aadhaarImage,panImage}=req.body; await pool.query('DELETE FROM kyc_records WHERE user_id=$1',[req.session.userId]); await pool.query('INSERT INTO kyc_records(user_id,aadhaar_number,pan_number,aadhaar_image,pan_image) VALUES($1,$2,$3,$4,$5)',[req.session.userId,aadhaarNumber,panNumber,aadhaarImage,panImage]); await pool.query("UPDATE users SET kyc_status='pending' WHERE id=$1",[req.session.userId]); res.json({message:'KYC submitted'}); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/approve/:userId', isAdmin, async(req,res)=>{ try{ await pool.query("UPDATE kyc_records SET status='approved',updated_at=NOW() WHERE user_id=$1",[req.params.userId]); await pool.query("UPDATE users SET kyc_status='approved',account_status='active' WHERE id=$1",[req.params.userId]); res.json({message:'Approved'}); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/reject/:userId', isAdmin, async(req,res)=>{ try{ const{remarks}=req.body; await pool.query("UPDATE kyc_records SET status='rejected',remarks=$1,updated_at=NOW() WHERE user_id=$2",[remarks,req.params.userId]); await pool.query("UPDATE users SET kyc_status='rejected' WHERE id=$1",[req.params.userId]); res.json({message:'Rejected'}); }catch(e){res.status(500).json({message:'Server error'});} });
+module.exports = router;

@@ -1,0 +1,13 @@
+DO $$ BEGIN CREATE TYPE user_role AS ENUM ('user','admin'); EXCEPTION WHEN duplicate_object THEN null; END $$;
+DO $$ BEGIN CREATE TYPE kyc_status AS ENUM ('not_submitted','pending','approved','rejected'); EXCEPTION WHEN duplicate_object THEN null; END $$;
+DO $$ BEGIN CREATE TYPE account_status AS ENUM ('active','inactive','blocked'); EXCEPTION WHEN duplicate_object THEN null; END $$;
+DO $$ BEGIN CREATE TYPE deposit_status AS ENUM ('pending','approved','rejected'); EXCEPTION WHEN duplicate_object THEN null; END $$;
+DO $$ BEGIN CREATE TYPE withdrawal_status AS ENUM ('pending','approved','rejected'); EXCEPTION WHEN duplicate_object THEN null; END $$;
+DO $$ BEGIN CREATE TYPE loan_status AS ENUM ('pending','approved','rejected'); EXCEPTION WHEN duplicate_object THEN null; END $$;
+CREATE TABLE IF NOT EXISTS users(id SERIAL PRIMARY KEY,name VARCHAR(100) NOT NULL,mobile VARCHAR(15) UNIQUE NOT NULL,password VARCHAR(255) NOT NULL,role user_role DEFAULT 'user',kyc_status kyc_status DEFAULT 'not_submitted',account_status account_status DEFAULT 'inactive',balance DECIMAL(15,2) DEFAULT 0,borrowed_funds DECIMAL(15,2) DEFAULT 0,is_vip BOOLEAN DEFAULT false,invite_code VARCHAR(20),created_at TIMESTAMP DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS kyc_records(id SERIAL PRIMARY KEY,user_id INTEGER REFERENCES users(id),aadhaar_number VARCHAR(20),pan_number VARCHAR(20),aadhaar_image TEXT,pan_image TEXT,status kyc_status DEFAULT 'pending',remarks TEXT,created_at TIMESTAMP DEFAULT NOW(),updated_at TIMESTAMP DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS deposits(id SERIAL PRIMARY KEY,user_id INTEGER REFERENCES users(id),amount DECIMAL(15,2) NOT NULL,utr_number VARCHAR(100),screenshot TEXT,status deposit_status DEFAULT 'pending',remarks TEXT,created_at TIMESTAMP DEFAULT NOW(),updated_at TIMESTAMP DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS withdrawals(id SERIAL PRIMARY KEY,user_id INTEGER REFERENCES users(id),amount DECIMAL(15,2) NOT NULL,bank_account VARCHAR(30),ifsc_code VARCHAR(15),account_holder VARCHAR(100),status withdrawal_status DEFAULT 'pending',remarks TEXT,created_at TIMESTAMP DEFAULT NOW(),updated_at TIMESTAMP DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS chat_messages(id SERIAL PRIMARY KEY,user_id INTEGER REFERENCES users(id),sender_role VARCHAR(10) NOT NULL,message TEXT NOT NULL,created_at TIMESTAMP DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS loans(id SERIAL PRIMARY KEY,user_id INTEGER REFERENCES users(id),requested_amount DECIMAL(15,2) NOT NULL,approved_amount DECIMAL(15,2),interest_rate DECIMAL(5,2),purpose TEXT,status loan_status DEFAULT 'pending',remarks TEXT,created_at TIMESTAMP DEFAULT NOW(),updated_at TIMESTAMP DEFAULT NOW());
+SELECT 'Tables created!' as result;

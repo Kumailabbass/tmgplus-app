@@ -1,0 +1,6 @@
+const express = require('express');
+const { pool } = require('../index');
+const router = express.Router();
+const isAdmin = (req,res,next)=>{ if(!req.session.userId||req.session.role!=='admin') return res.status(403).json({message:'Forbidden'}); next(); };
+router.get('/stats', isAdmin, async(req,res)=>{ try{ const u=await pool.query("SELECT COUNT(*) FROM users WHERE role='user'"); const k=await pool.query("SELECT COUNT(*) FROM kyc_records WHERE status='pending'"); const d=await pool.query("SELECT COUNT(*),COALESCE(SUM(amount),0) as total FROM deposits WHERE status='pending'"); const w=await pool.query("SELECT COUNT(*),COALESCE(SUM(amount),0) as total FROM withdrawals WHERE status='pending'"); const l=await pool.query("SELECT COUNT(*) FROM loans WHERE status='pending'"); const b=await pool.query("SELECT COALESCE(SUM(balance),0) as total FROM users WHERE role='user'"); res.json({totalUsers:parseInt(u.rows[0].count),kycPending:parseInt(k.rows[0].count),depositsPending:parseInt(d.rows[0].count),depositsAmount:parseFloat(d.rows[0].total),withdrawalsPending:parseInt(w.rows[0].count),withdrawalsAmount:parseFloat(w.rows[0].total),loansPending:parseInt(l.rows[0].count),totalUserBalance:parseFloat(b.rows[0].total)}); }catch(e){res.status(500).json({message:'Server error'});} });
+module.exports = router;

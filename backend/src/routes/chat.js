@@ -1,0 +1,11 @@
+const express = require('express');
+const { pool } = require('../index');
+const router = express.Router();
+const auth = (req,res,next)=>{ if(!req.session.userId) return res.status(401).json({message:'Unauthorized'}); next(); };
+const isAdmin = (req,res,next)=>{ if(req.session.role!=='admin') return res.status(403).json({message:'Forbidden'}); next(); };
+router.get('/messages', auth, async(req,res)=>{ try{ const r=await pool.query('SELECT * FROM chat_messages WHERE user_id=$1 ORDER BY created_at ASC',[req.session.userId]); res.json(r.rows); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/messages', auth, async(req,res)=>{ try{ const{message}=req.body; await pool.query('INSERT INTO chat_messages(user_id,sender_role,message) VALUES($1,$2,$3)',[req.session.userId,'user',message]); res.json({message:'Sent'}); }catch(e){res.status(500).json({message:'Server error'});} });
+router.get('/all-users', isAdmin, async(req,res)=>{ try{ const r=await pool.query('SELECT DISTINCT u.id,u.name,u.mobile FROM users u JOIN chat_messages c ON u.id=c.user_id ORDER BY u.name'); res.json(r.rows); }catch(e){res.status(500).json({message:'Server error'});} });
+router.get('/messages/:userId', isAdmin, async(req,res)=>{ try{ const r=await pool.query('SELECT * FROM chat_messages WHERE user_id=$1 ORDER BY created_at ASC',[req.params.userId]); res.json(r.rows); }catch(e){res.status(500).json({message:'Server error'});} });
+router.post('/reply/:userId', isAdmin, async(req,res)=>{ try{ const{message}=req.body; await pool.query('INSERT INTO chat_messages(user_id,sender_role,message) VALUES($1,$2,$3)',[req.params.userId,'admin',message]); res.json({message:'Sent'}); }catch(e){res.status(500).json({message:'Server error'});} });
+module.exports = router;

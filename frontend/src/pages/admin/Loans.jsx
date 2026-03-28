@@ -1,0 +1,11 @@
+import { useEffect, useState } from 'react';
+import AdminLayout from '../../components/AdminLayout';
+import api from '../../api';
+export default function AdminLoans() {
+  const [loans, setLoans] = useState([]); const [msg, setMsg] = useState('');
+  const load=()=>api.get('/loans').then(r=>setLoans(r.data));
+  useEffect(()=>{ load(); },[]);
+  const approve = async id=>{ const a=prompt('Approved amount (₹):'); if(!a) return; const rate=prompt('Interest rate (%):','12'); await api.post(`/loans/approve/${id}`,{approvedAmount:parseFloat(a),interestRate:parseFloat(rate)}); setMsg(`Loan approved! ₹${parseFloat(a).toLocaleString('en-IN')} added.`); load(); setTimeout(()=>setMsg(''),3000); };
+  const reject = async id=>{ const r=prompt('Reason:'); if(!r) return; await api.post(`/loans/reject/${id}`,{remarks:r}); setMsg('Rejected'); load(); setTimeout(()=>setMsg(''),2000); };
+  return <AdminLayout><div className="admin-page-title">Loan Applications</div>{msg&&<div className="alert alert-success">{msg}</div>}<div className="wcard" style={{ overflowX:'auto' }}><table><thead><tr><th>User</th><th>Requested</th><th>Approved</th><th>Rate</th><th>Purpose</th><th>Status</th><th>Actions</th></tr></thead><tbody>{loans.map(l=><tr key={l.id}><td><div style={{ fontWeight:600,color:'#1a1a2e',fontSize:13 }}>{l.name}</div><div style={{ fontSize:11,color:'#9ca3af' }}>+91 {l.mobile}</div></td><td style={{ color:'#2563eb',fontWeight:600 }}>₹{parseFloat(l.requested_amount).toLocaleString('en-IN')}</td><td style={{ color:'#16a34a' }}>{l.approved_amount?`₹${parseFloat(l.approved_amount).toLocaleString('en-IN')}`:'-'}</td><td>{l.interest_rate?`${l.interest_rate}%`:'-'}</td><td style={{ fontSize:12,color:'#6b7280' }}>{l.purpose||'-'}</td><td><span className={`badge badge-${l.status==='approved'?'green':l.status==='rejected'?'red':'orange'}`}>{l.status}</span></td><td>{l.status==='pending'&&<div style={{ display:'flex',gap:6 }}><button className="btn btn-green" style={{ padding:'5px 12px',fontSize:12 }} onClick={()=>approve(l.id)}>Approve</button><button className="btn btn-red" style={{ padding:'5px 12px',fontSize:12 }} onClick={()=>reject(l.id)}>Reject</button></div>}</td></tr>)}{loans.length===0&&<tr><td colSpan={7} className="no-data">No loan applications</td></tr>}</tbody></table></div></AdminLayout>;
+}
